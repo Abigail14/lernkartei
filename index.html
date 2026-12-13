@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lernkartei – Grundlagen der Berufsbildung</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1 id="titel">Lernkartei</h1>
+      <p id="countdown" class="muted"></p>
+    </div>
+    <nav class="ansicht" role="tablist">
+      <button data-view="lernen" class="aktiv">Lernen</button>
+      <button data-view="liste">Liste</button>
+    </nav>
+  </header>
+
+  <section class="filter">
+    <div class="gruppe">
+      <span class="label">Tag</span>
+      <div class="chips" id="f-tag"></div>
+    </div>
+    <div class="gruppe">
+      <span class="label">Niveau</span>
+      <div class="chips" id="f-niveau"></div>
+    </div>
+    <div class="gruppe">
+      <span class="label">Status</span>
+      <div class="chips" id="f-status"></div>
+    </div>
+  </section>
+
+  <section class="statistik">
+    <div class="balken" id="balken"></div>
+    <div class="zahlen" id="zahlen"></div>
+  </section>
+
+  <main>
+    <section id="view-lernen">
+      <div class="leiste">
+        <span id="position" class="muted"></span>
+        <div class="aktionen">
+          <button id="mischen" title="Reihenfolge mischen">🔀 Mischen</button>
+          <button id="undo" title="Letzten Schritt rückgängig machen (U)">↶ Rückgängig</button>
+        </div>
+      </div>
+
+      <article id="karte" class="karte" tabindex="0">
+        <div class="meta" id="meta"></div>
+        <div class="frage" id="frage"></div>
+        <div class="antwort" id="antwort" hidden></div>
+        <button id="aufdecken" class="aufdecken">Antwort zeigen <kbd>Leertaste</kbd></button>
+      </article>
+      <div id="leer" class="leer" hidden>Keine Karten für diese Filter.</div>
+
+      <div class="bewerten" id="bewerten">
+        <button data-status="nicht" class="b-nicht">✗ Nicht gewusst <kbd>1</kbd></button>
+        <button data-status="unsicher" class="b-unsicher">~ Unsicher <kbd>2</kbd></button>
+        <button data-status="gewusst" class="b-gewusst">✓ Gewusst <kbd>3</kbd></button>
+      </div>
+
+      <div class="navi">
+        <button id="zurueck">← Zurück</button>
+        <button id="weiter">Weiter →</button>
+      </div>
+    </section>
+
+    <section id="view-liste" hidden>
+      <div class="leiste">
+        <span id="listen-info" class="muted"></span>
+        <div class="aktionen">
+          <button id="alle-auf">Alle Antworten zeigen</button>
+          <button id="undo2" title="Letzten Schritt rückgängig machen">↶ Rückgängig</button>
+        </div>
+      </div>
+      <div id="liste"></div>
+    </section>
+  </main>
+
+  <footer>
+    <button id="reset-filter" class="gefahr">Fortschritt der gefilterten Karten zurücksetzen</button>
+    <button id="reset-alle" class="gefahr">Gesamten Fortschritt zurücksetzen</button>
+    <p class="muted klein">Tasten: Leertaste = umdrehen · 1/2/3 = bewerten · ←/→ = blättern · U = rückgängig. Der Fortschritt wird im Browser gespeichert.</p>
+  </footer>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="karteikarten.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

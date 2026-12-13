@@ -1,0 +1,156 @@
+:root {
+  --bg: #f6f5f2;
+  --fl: #ffffff;
+  --text: #1f2328;
+  --muted: #6b6f76;
+  --rand: #dedbd4;
+  --akzent: #2f5d8a;
+  --gewusst: #2e7d4f;
+  --unsicher: #c48a12;
+  --nicht: #c0392b;
+  --offen: #b9b5ad;
+  --radius: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17191c;
+    --fl: #22252a;
+    --text: #e8e6e1;
+    --muted: #9a9ea6;
+    --rand: #363a40;
+    --akzent: #7aa7d6;
+    --gewusst: #4caf74;
+    --unsicher: #e0a93a;
+    --nicht: #e2685b;
+    --offen: #555a61;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0 auto;
+  max-width: 860px;
+  padding: 16px;
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: var(--fl);
+  border: 1px solid var(--rand);
+  border-radius: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+button:hover { border-color: var(--akzent); }
+button:disabled { opacity: .45; cursor: default; }
+kbd {
+  font-size: .7em;
+  border: 1px solid var(--rand);
+  border-radius: 4px;
+  padding: 0 4px;
+  margin-left: 4px;
+  opacity: .7;
+}
+.muted { color: var(--muted); }
+.klein { font-size: .85em; }
+
+.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.top h1 { font-size: 1.35rem; margin: 0; }
+.top p { margin: 2px 0 0; }
+.ansicht { display: flex; gap: 4px; }
+.ansicht button.aktiv { background: var(--akzent); color: #fff; border-color: var(--akzent); }
+
+.filter { margin: 16px 0 8px; display: grid; gap: 8px; }
+.gruppe { display: flex; align-items: center; gap: 10px; }
+.label { width: 56px; flex: none; font-size: .85em; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { padding: 3px 10px; border-radius: 999px; font-size: .9em; }
+.chip.an { background: var(--akzent); color: #fff; border-color: var(--akzent); }
+.chip.heute:not(.an) { border-color: var(--akzent); border-style: dashed; }
+.chip .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+
+.statistik { margin: 8px 0 16px; }
+.balken { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--offen); }
+.balken span { display: block; height: 100%; }
+.zahlen { display: flex; gap: 14px; flex-wrap: wrap; font-size: .85em; color: var(--muted); margin-top: 6px; }
+
+.leiste { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.aktionen { display: flex; gap: 6px; }
+
+.karte {
+  background: var(--fl);
+  border: 1px solid var(--rand);
+  border-left: 6px solid var(--offen);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  min-height: 220px;
+  outline: none;
+}
+.karte.s-gewusst, .item.s-gewusst { border-left-color: var(--gewusst); }
+.karte.s-unsicher, .item.s-unsicher { border-left-color: var(--unsicher); }
+.karte.s-nicht, .item.s-nicht { border-left-color: var(--nicht); }
+.meta { font-size: .8em; color: var(--muted); display: flex; gap: 10px; flex-wrap: wrap; }
+.badge { border-radius: 999px; padding: 0 8px; color: #fff; font-weight: 600; }
+.badge.gewusst { background: var(--gewusst); }
+.badge.unsicher { background: var(--unsicher); }
+.badge.nicht { background: var(--nicht); }
+.frage { font-size: 1.3rem; font-weight: 600; margin: 10px 0 12px; }
+.antwort { border-top: 1px solid var(--rand); padding-top: 12px; }
+.antwort ul { margin: 4px 0; padding-left: 20px; }
+.antwort p { margin: 4px 0; }
+.antwort em.hinweis { color: var(--muted); }
+.zusatz { margin-top: 10px; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--unsicher) 12%, transparent); }
+.zusatz b.titel { display: block; font-size: .8em; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.aufdecken { width: 100%; margin-top: 8px; padding: 10px; }
+
+.leer { padding: 40px; text-align: center; color: var(--muted); border: 1px dashed var(--rand); border-radius: var(--radius); }
+
+.bewerten { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.bewerten button { padding: 12px 6px; font-weight: 600; }
+.b-nicht { color: var(--nicht) !important; }
+.b-unsicher { color: var(--unsicher) !important; }
+.b-gewusst { color: var(--gewusst) !important; }
+.bewerten button.gesetzt, .mini button.gesetzt { color: #fff !important; }
+.b-nicht.gesetzt { background: var(--nicht); border-color: var(--nicht); }
+.b-unsicher.gesetzt { background: var(--unsicher); border-color: var(--unsicher); }
+.b-gewusst.gesetzt { background: var(--gewusst); border-color: var(--gewusst); }
+
+.navi { display: flex; justify-content: space-between; margin-top: 10px; }
+
+.item {
+  background: var(--fl);
+  border: 1px solid var(--rand);
+  border-left: 6px solid var(--offen);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  margin-bottom: 8px;
+}
+.item .kopf { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.item .frage { font-size: 1rem; margin: 2px 0; cursor: pointer; }
+.item .antwort { margin-top: 6px; }
+.mini { display: flex; gap: 4px; flex: none; }
+.mini button { padding: 2px 8px; font-size: .85em; }
+
+footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--rand); display: flex; flex-wrap: wrap; gap: 8px; }
+footer p { width: 100%; }
+.gefahr:hover { border-color: var(--nicht); color: var(--nicht); }
+
+.toast {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+  background: var(--text); color: var(--bg);
+  padding: 8px 14px; border-radius: 8px; font-size: .9em;
+  display: flex; gap: 12px; align-items: center;
+}
+.toast button { background: transparent; color: inherit; border-color: currentColor; padding: 2px 8px; }
+
+@media (max-width: 560px) {
+  body { padding: 12px; }
+  .gruppe { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .frage { font-size: 1.15rem; }
+  .bewerten kbd, .aufdecken kbd { display: none; }
+  .item .kopf { flex-direction: column; }
+}

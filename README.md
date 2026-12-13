@@ -1,0 +1,35 @@
+# Lernkartei – Grundlagen der Berufsbildung
+
+Karteikarten-App im Browser (ohne Installation, ohne Server).
+
+**Öffnen:** `index.html` im Browser öffnen – oder über GitHub Pages (siehe unten).
+
+## Funktionen
+
+- **Filter** (kombinierbar, Mehrfachauswahl möglich):
+  - Tag 1–7 oder alle (der heutige Tag ist gestrichelt markiert)
+  - Niveau 1–3 oder alle
+  - Status: Gewusst / Unsicher / Nicht gewusst / Offen oder alle
+- **Bewerten:** jede Karte als ✓ Gewusst, ~ Unsicher oder ✗ Nicht gewusst einteilen
+- **Neu einteilen:** eine Karte lässt sich jederzeit anders bewerten (in der Lern- und der Listenansicht).
+  In der Liste hebt ein zweiter Klick auf dieselbe Bewertung sie wieder auf.
+- **Rückgängig:** macht den letzten Schritt rückgängig (auch ein Zurücksetzen)
+- **Fortschritt zurücksetzen:** nur für die gefilterten Karten (Tag/Niveau) oder komplett
+- **Mischen**, Listenansicht mit allen Antworten, Countdown bis zur Prüfung
+- Tastatur: Leertaste = umdrehen · 1/2/3 = bewerten · ←/→ = blättern · U = rückgängig
+
+Der Fortschritt wird im Browser gespeichert (`localStorage`) – also pro Gerät/Browser.
+
+## Karten bearbeiten
+
+Die Karten stehen in `karteikarten.json`. Die App liest `karteikarten.js`
+(damit sie auch direkt per Doppelklick ohne Server läuft). Nach einer Änderung neu erzeugen:
+
+```bash
+python3 -c "import json;d=json.load(open('karteikarten.json'));open('karteikarten.js','w').write('// Automatisch aus karteikarten.json erzeugt – nicht von Hand bearbeiten.\nwindow.KARTEIKARTEN = '+json.dumps(d,ensure_ascii=False,indent=1)+';\n')"
+```
+
+## GitHub Pages
+
+Settings → Pages → *Deploy from a branch* → Branch `main`, Ordner `/ (root)`.
+Danach ist die App unter `https://<benutzername>.github.io/lernkartei/` erreichbar (auch am Handy).

@@ -1,0 +1,382 @@
+(() => {
+  "use strict";
+
+  const DATEN = window.KARTEIKARTEN;
+  const KARTEN = DATEN.karten;
+  const NACH_ID = new Map(KARTEN.map(k => [k.id, k]));
+  const SPEICHER = "lernkartei-v1";
+
+  const STATUS = {
+    gewusst: { name: "Gewusst", farbe: "var(--gewusst)" },
+    unsicher: { name: "Unsicher", farbe: "var(--unsicher)" },
+    nicht: { name: "Nicht gewusst", farbe: "var(--nicht)" },
+    offen: { name: "Offen", farbe: "var(--offen)" },
+  };
+
+  // ---------- Zustand ----------
+  const gespeichert = laden();
+  const store = {
+    status: gespeichert.status || {},      // id -> "gewusst" | "unsicher" | "nicht"
+    verlauf: gespeichert.verlauf || [],    // Schritte zum Rückgängigmachen
+    filter: {
+      tag: new Set(gespeichert.filter?.tag || []),
+      niveau: new Set(gespeichert.filter?.niveau || []),
+      status: new Set(gespeichert.filter?.status || []),
+    },
+    ansicht: gespeichert.ansicht || "lernen",
+  };
+  let stapel = [];      // ids der aktuellen Auswahl (feste Reihenfolge bis Filter geändert)
+  let idx = gespeichert.idx || 0;
+  let aufgedeckt = false;
+  let listeAlleAuf = false;
+
+  function laden() {
+    try { return JSON.parse(localStorage.getItem(SPEICHER)) || {}; }
+    catch { return {}; }
+  }
+  function speichern() {
+    localStorage.setItem(SPEICHER, JSON.stringify({
+      status: store.status,
+      verlauf: store.verlauf.slice(-300),
+      filter: {
+        tag: [...store.filter.tag],
+        niveau: [...store.filter.niveau],
+        status: [...store.filter.status],
+      },
+      ansicht: store.ansicht,
+      idx,
+    }));
+  }
+
+  const statusVon = id => store.status[id] || "offen";
+
+  // ---------- Markdown ----------
+  function esc(s) {
+    return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  }
+  function inline(s) {
+    return esc(s)
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[^\w*])\*(?!\s)(.+?)\*(?!\w)/g, "$1<em>$2</em>")
+      .replace(/(^|[\s(„"])_(?!\s)(.+?)_(?=$|[\s.,;:!?)“"])/g, '$1<em class="hinweis">$2</em>');
+  }
+  function md(text) {
+    const out = [];
+    let liste = false;
+    for (const zeile of text.split("\n")) {
+      const m = zeile.match(/^\s*-\s+(.*)$/);
+      if (m) {
+        if (!liste) { out.push("<ul>"); liste = true; }
+        out.push(`<li>${inline(m[1])}</li>`);
+      } else {
+        if (liste) { out.push("</ul>"); liste = false; }
+        if (zeile.trim()) out.push(`<p>${inline(zeile)}</p>`);
+      }
+    }
+    if (liste) out.push("</ul>");
+    return out.join("");
+  }
+  function antwortHtml(k) {
+    let h = md(k.antwort);
+    if (k.grenze) h += `<div class="zusatz"><b class="titel">Grenze</b>${md(k.grenze)}</div>`;
+    if (k.kritik) h += `<div class="zusatz"><b class="titel">Kritik</b>${md(k.kritik)}</div>`;
+    return h;
+  }
+
+  // ---------- Filter ----------
+  const $ = id => document.getElementById(id);
+  const heute = new Date().toISOString().slice(0, 10);
+
+  function passt(k, ohneStatus = false) {
+    const f = store.filter;
+    if (f.tag.size && !f.tag.has(String(k.tag))) return false;
+    if (f.niveau.size && !f.niveau.has(String(k.niveau))) return false;
+    if (!ohneStatus && f.status.size && !f.status.has(statusVon(k.id))) return false;
+    return true;
+  }
+
+  function stapelNeu(behalteIdx = false) {
+    stapel = KARTEN.filter(k => passt(k)).map(k => k.id);
+    if (!behalteIdx) idx = 0;
+    idx = Math.min(Math.max(idx, 0), Math.max(stapel.length - 1, 0));
+    aufgedeckt = false;
+  }
+
+  function chipGruppe(el, schluessel, optionen) {
+    el.innerHTML = "";
+    const set = store.filter[schluessel];
+    const alle = document.createElement("button");
+    alle.className = "chip" + (set.size === 0 ? " an" : "");
+    alle.textContent = "Alle";
+    alle.onclick = () => { set.clear(); filterGeaendert(); };
+    el.appendChild(alle);
+    for (const o of optionen) {
+      const b = document.createElement("button");
+      b.className = "chip" + (set.has(o.wert) ? " an" : "") + (o.heute ? " heute" : "");
+      b.title = o.titel || "";
+      b.innerHTML = (o.farbe ? `<span class="dot" style="background:${o.farbe}"></span>` : "") + esc(o.text);
+      b.onclick = () => {
+        set.has(o.wert) ? set.delete(o.wert) : set.add(o.wert);
+        if (set.size === optionen.length) set.clear();
+        filterGeaendert();
+      };
+      el.appendChild(b);
+    }
+  }
+
+  function filterRendern() {
+    chipGruppe($("f-tag"), "tag", DATEN.tage.map(t => ({
+      wert: String(t.tag),
+      text: `${t.tag}`,
+      titel: `Tag ${t.tag}: ${t.titel} (${new Date(t.datum).toLocaleDateString("de-AT")})`,
+      heute: t.datum === heute,
+    })));
+    chipGruppe($("f-niveau"), "niveau", Object.entries(DATEN.niveaus).map(([n, txt]) => ({
+      wert: n, text: n, titel: txt,
+    })));
+    chipGruppe($("f-status"), "status", ["gewusst", "unsicher", "nicht", "offen"].map(s => ({
+      wert: s, text: STATUS[s].name, farbe: STATUS[s].farbe,
+    })));
+  }
+
+  function filterGeaendert() {
+    stapelNeu();
+    filterRendern();
+    alles();
+  }
+
+  // ---------- Statistik ----------
+  function statistikRendern() {
+    const basis = KARTEN.filter(k => passt(k, true));
+    const n = { gewusst: 0, unsicher: 0, nicht: 0, offen: 0 };
+    basis.forEach(k => n[statusVon(k.id)]++);
+    const gesamt = basis.length || 1;
+    $("balken").innerHTML = ["gewusst", "unsicher", "nicht"].map(s =>
+      `<span style="width:${(n[s] / gesamt) * 100}%;background:${STATUS[s].farbe}"></span>`).join("");
+    $("zahlen").innerHTML =
+      `<span><b>${basis.length}</b> Karten (Tag/Niveau)</span>` +
+      ["gewusst", "unsicher", "nicht", "offen"].map(s =>
+        `<span><span class="dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${STATUS[s].farbe}"></span> ${STATUS[s].name}: <b>${n[s]}</b></span>`).join("");
+  }
+
+  // ---------- Lernansicht ----------
+  function metaHtml(k) {
+    const tag = DATEN.tage.find(t => t.tag === k.tag);
+    const s = statusVon(k.id);
+    return `<span>Tag ${k.tag}${tag ? " · " + esc(tag.titel) : ""}</span>` +
+      `<span>Niveau ${k.niveau}</span>` +
+      (s !== "offen" ? `<span class="badge ${s}">${STATUS[s].name}</span>` : "");
+  }
+
+  function karteRendern() {
+    const leer = stapel.length === 0;
+    $("karte").hidden = leer;
+    $("leer").hidden = !leer;
+    $("bewerten").hidden = leer;
+    $("zurueck").disabled = leer || idx === 0;
+    $("weiter").disabled = leer || idx >= stapel.length - 1;
+    $("position").textContent = leer ? "" : `Karte ${idx + 1} von ${stapel.length}`;
+    if (leer) return;
+
+    const k = NACH_ID.get(stapel[idx]);
+    const s = statusVon(k.id);
+    $("karte").className = "karte s-" + s;
+    $("meta").innerHTML = metaHtml(k);
+    $("frage").innerHTML = inline(k.frage);
+    $("antwort").innerHTML = antwortHtml(k);
+    $("antwort").hidden = !aufgedeckt;
+    $("aufdecken").hidden = aufgedeckt;
+    document.querySelectorAll("#bewerten button").forEach(b =>
+      b.classList.toggle("gesetzt", b.dataset.status === s));
+  }
+
+  function gehe(delta) {
+    const neu = idx + delta;
+    if (neu < 0 || neu >= stapel.length) return;
+    idx = neu;
+    aufgedeckt = false;
+    speichern();
+    karteRendern();
+  }
+
+  // ---------- Bewerten / Rückgängig / Zurücksetzen ----------
+  function setzeStatus(id, neu) {
+    if (neu === "offen") delete store.status[id];
+    else store.status[id] = neu;
+  }
+
+  function bewerten(id, neu, ausLernansicht) {
+    const vorher = statusVon(id);
+    if (vorher === neu && ausLernansicht) { gehe(1); return; }
+    store.verlauf.push({ art: "bewertung", id, vorher, idx });
+    setzeStatus(id, neu);
+    if (ausLernansicht) {
+      if (idx < stapel.length - 1) { idx++; aufgedeckt = false; }
+      else toast("Ende des Stapels erreicht – mischen oder Filter ändern.");
+    }
+    speichern();
+    alles();
+  }
+
+  function rueckgaengig() {
+    const schritt = store.verlauf.pop();
+    if (!schritt) { toast("Nichts zum Rückgängigmachen."); return; }
+    if (schritt.art === "bewertung") {
+      setzeStatus(schritt.id, schritt.vorher);
+      let pos = stapel.indexOf(schritt.id);
+      if (pos === -1) {           // Karte liegt nicht (mehr) im Stapel → wieder einfügen
+        pos = Math.min(schritt.idx ?? idx, stapel.length);
+        stapel.splice(pos, 0, schritt.id);
+      }
+      idx = pos;
+      aufgedeckt = true;
+      const k = NACH_ID.get(schritt.id);
+      toast(`Rückgängig: „${k.frage}“ ist wieder ${STATUS[schritt.vorher].name.toLowerCase()}.`);
+    } else if (schritt.art === "reset") {
+      for (const [id, s] of Object.entries(schritt.vorher)) setzeStatus(id, s);
+      stapelNeu();
+      toast(`Zurücksetzen von ${Object.keys(schritt.vorher).length} Karten rückgängig gemacht.`);
+    }
+    speichern();
+    alles();
+  }
+
+  function zuruecksetzen(nurGefiltert) {
+    const ziel = KARTEN.filter(k => (nurGefiltert ? passt(k, true) : true) && store.status[k.id]);
+    if (!ziel.length) { toast("Kein Fortschritt zum Zurücksetzen."); return; }
+    const text = nurGefiltert
+      ? `Bewertung von ${ziel.length} Karten (aktueller Tag-/Niveau-Filter) zurücksetzen?`
+      : `Gesamten Fortschritt (${ziel.length} bewertete Karten) zurücksetzen?`;
+    if (!confirm(text)) return;
+    const vorher = {};
+    ziel.forEach(k => { vorher[k.id] = store.status[k.id]; delete store.status[k.id]; });
+    store.verlauf.push({ art: "reset", vorher });
+    stapelNeu();
+    speichern();
+    alles();
+    toast(`${ziel.length} Karten zurückgesetzt.`, true);
+  }
+
+  let toastTimer;
+  function toast(text, mitUndo = false) {
+    const t = $("toast");
+    t.innerHTML = `<span>${esc(text)}</span>` + (mitUndo ? `<button id="toast-undo">Rückgängig</button>` : "");
+    t.hidden = false;
+    if (mitUndo) $("toast-undo").onclick = () => { t.hidden = true; rueckgaengig(); };
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, mitUndo ? 6000 : 3000);
+  }
+
+  // ---------- Listenansicht ----------
+  function listeRendern() {
+    $("listen-info").textContent = `${stapel.length} Karten`;
+    $("alle-auf").textContent = listeAlleAuf ? "Alle Antworten verbergen" : "Alle Antworten zeigen";
+    const el = $("liste");
+    if (!stapel.length) { el.innerHTML = `<div class="leer">Keine Karten für diese Filter.</div>`; return; }
+    el.innerHTML = stapel.map(id => {
+      const k = NACH_ID.get(id);
+      const s = statusVon(id);
+      const knopf = (wert, zeichen, klasse, titel) =>
+        `<button data-id="${id}" data-status="${wert}" class="${klasse}${s === wert ? " gesetzt" : ""}" title="${titel}">${zeichen}</button>`;
+      return `<div class="item s-${s}">
+        <div class="kopf">
+          <div>
+            <div class="meta">${metaHtml(k)}</div>
+            <div class="frage" data-toggle="${id}">${inline(k.frage)}</div>
+          </div>
+          <div class="mini">
+            ${knopf("nicht", "✗", "b-nicht", "Nicht gewusst")}
+            ${knopf("unsicher", "~", "b-unsicher", "Unsicher")}
+            ${knopf("gewusst", "✓", "b-gewusst", "Gewusst")}
+          </div>
+        </div>
+        <div class="antwort" id="a-${id}" ${listeAlleAuf ? "" : "hidden"}>${antwortHtml(k)}</div>
+      </div>`;
+    }).join("");
+  }
+
+  // ---------- Allgemein ----------
+  function ansichtSetzen(v) {
+    store.ansicht = v;
+    document.querySelectorAll(".ansicht button").forEach(b => b.classList.toggle("aktiv", b.dataset.view === v));
+    $("view-lernen").hidden = v !== "lernen";
+    $("view-liste").hidden = v !== "liste";
+    speichern();
+    alles();
+  }
+
+  function alles() {
+    statistikRendern();
+    filterRendern();
+    if (store.ansicht === "lernen") karteRendern(); else listeRendern();
+    $("undo").disabled = $("undo2").disabled = store.verlauf.length === 0;
+  }
+
+  function kopf() {
+    $("titel").textContent = DATEN.titel;
+    document.title = DATEN.titel;
+    if (DATEN.pruefung) {
+      const p = new Date(DATEN.pruefung);
+      const tage = Math.ceil((new Date(p.toDateString()) - new Date(new Date().toDateString())) / 864e5);
+      const wann = p.toLocaleString("de-AT", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+      $("countdown").textContent = tage > 0
+        ? `Prüfung: ${wann} · noch ${tage} ${tage === 1 ? "Tag" : "Tage"}`
+        : tage === 0 ? `Prüfung heute (${wann}) – viel Erfolg!` : `Prüfung war am ${wann}`;
+    }
+  }
+
+  // ---------- Ereignisse ----------
+  document.querySelectorAll(".ansicht button").forEach(b => b.onclick = () => ansichtSetzen(b.dataset.view));
+  $("aufdecken").onclick = () => { aufgedeckt = true; karteRendern(); };
+  $("karte").onclick = e => {
+    if (e.target.closest("button")) return;
+    aufgedeckt = !aufgedeckt; karteRendern();
+  };
+  document.querySelectorAll("#bewerten button").forEach(b =>
+    b.onclick = () => stapel.length && bewerten(stapel[idx], b.dataset.status, true));
+  $("zurueck").onclick = () => gehe(-1);
+  $("weiter").onclick = () => gehe(1);
+  $("undo").onclick = $("undo2").onclick = rueckgaengig;
+  $("mischen").onclick = () => {
+    for (let i = stapel.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [stapel[i], stapel[j]] = [stapel[j], stapel[i]];
+    }
+    idx = 0; aufgedeckt = false; karteRendern();
+    toast("Stapel gemischt.");
+  };
+  $("reset-filter").onclick = () => zuruecksetzen(true);
+  $("reset-alle").onclick = () => zuruecksetzen(false);
+  $("alle-auf").onclick = () => { listeAlleAuf = !listeAlleAuf; listeRendern(); };
+  $("liste").onclick = e => {
+    const b = e.target.closest("button[data-status]");
+    if (b) {
+      const id = b.dataset.id;
+      const neu = statusVon(id) === b.dataset.status ? "offen" : b.dataset.status;
+      bewerten(id, neu, false);
+      return;
+    }
+    const f = e.target.closest("[data-toggle]");
+    if (f) { const a = $("a-" + f.dataset.toggle); a.hidden = !a.hidden; }
+  };
+
+  document.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); rueckgaengig(); }
+      return;
+    }
+    if (e.key === "u" || e.key === "U") { rueckgaengig(); return; }
+    if (store.ansicht !== "lernen" || !stapel.length) return;
+    if (e.key === " " || e.key === "Enter") { e.preventDefault(); aufgedeckt = !aufgedeckt; karteRendern(); }
+    else if (e.key === "ArrowRight") gehe(1);
+    else if (e.key === "ArrowLeft") gehe(-1);
+    else if (e.key === "1") bewerten(stapel[idx], "nicht", true);
+    else if (e.key === "2") bewerten(stapel[idx], "unsicher", true);
+    else if (e.key === "3") bewerten(stapel[idx], "gewusst", true);
+  });
+
+  // ---------- Start ----------
+  kopf();
+  stapelNeu(true);
+  ansichtSetzen(store.ansicht);
+})();
