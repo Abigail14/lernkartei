@@ -4,6 +4,12 @@ Karteikarten-App im Browser (ohne Installation, ohne Server).
 
 **Öffnen:** `index.html` im Browser öffnen – oder über GitHub Pages (siehe unten).
 
+Optimiert fürs Handy, läuft genauso am Desktop:
+- **Handy:** große Bewertungs-Tasten unten im Daumenbereich, Karte antippen = umdrehen,
+  nach links/rechts wischen = blättern, Filter zum Ein-/Ausklappen.
+  Über „Zum Home-Bildschirm hinzufügen“ wird sie wie eine App installiert und funktioniert dann auch offline.
+- **Desktop:** alle Filter sichtbar, Bedienung auch per Tastatur.
+
 ## Funktionen
 
 - **Filter** (kombinierbar, Mehrfachauswahl möglich):

@@ -2,13 +2,21 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Lernkartei – Grundlagen der Berufsbildung</title>
+  <meta name="theme-color" content="#2f5d8a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Lernkartei">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="top">
-    <div>
+    <div class="titelblock">
       <h1 id="titel">Lernkartei</h1>
       <p id="countdown" class="muted"></p>
     </div>
@@ -18,7 +26,13 @@
     </nav>
   </header>
 
-  <section class="filter">
+  <button id="filter-knopf" class="filter-knopf" aria-expanded="false" aria-controls="filter">
+    <span>Filter</span>
+    <span id="filter-info" class="muted"></span>
+    <span class="pfeil">▾</span>
+  </button>
+
+  <section class="filter" id="filter">
     <div class="gruppe">
       <span class="label">Tag</span>
       <div class="chips" id="f-tag"></div>
@@ -41,10 +55,14 @@
   <main>
     <section id="view-lernen">
       <div class="leiste">
-        <span id="position" class="muted"></span>
+        <div class="blaettern">
+          <button id="zurueck" class="rund" aria-label="Vorherige Karte">‹</button>
+          <span id="position" class="muted"></span>
+          <button id="weiter" class="rund" aria-label="Nächste Karte">›</button>
+        </div>
         <div class="aktionen">
-          <button id="mischen" title="Reihenfolge mischen">🔀 Mischen</button>
-          <button id="undo" title="Letzten Schritt rückgängig machen (U)">↶ Rückgängig</button>
+          <button id="mischen" title="Reihenfolge mischen" aria-label="Mischen">🔀<span class="txt"> Mischen</span></button>
+          <button id="undo" title="Letzten Schritt rückgängig machen (U)" aria-label="Rückgängig">↶<span class="txt"> Rückgängig</span></button>
         </div>
       </div>
 
@@ -52,19 +70,17 @@
         <div class="meta" id="meta"></div>
         <div class="frage" id="frage"></div>
         <div class="antwort" id="antwort" hidden></div>
-        <button id="aufdecken" class="aufdecken">Antwort zeigen <kbd>Leertaste</kbd></button>
+        <div id="tipp" class="tipp muted">Tippen zum Umdrehen · Wischen zum Blättern</div>
       </article>
       <div id="leer" class="leer" hidden>Keine Karten für diese Filter.</div>
 
-      <div class="bewerten" id="bewerten">
-        <button data-status="nicht" class="b-nicht">✗ Nicht gewusst <kbd>1</kbd></button>
-        <button data-status="unsicher" class="b-unsicher">~ Unsicher <kbd>2</kbd></button>
-        <button data-status="gewusst" class="b-gewusst">✓ Gewusst <kbd>3</kbd></button>
-      </div>
-
-      <div class="navi">
-        <button id="zurueck">← Zurück</button>
-        <button id="weiter">Weiter →</button>
+      <div class="unten" id="unten">
+        <button id="aufdecken" class="aufdecken">Antwort zeigen <kbd>Leertaste</kbd></button>
+        <div class="bewerten" id="bewerten" hidden>
+          <button data-status="nicht" class="b-nicht"><span class="sym">✗</span> Nicht gewusst <kbd>1</kbd></button>
+          <button data-status="unsicher" class="b-unsicher"><span class="sym">~</span> Unsicher <kbd>2</kbd></button>
+          <button data-status="gewusst" class="b-gewusst"><span class="sym">✓</span> Gewusst <kbd>3</kbd></button>
+        </div>
       </div>
     </section>
 
@@ -73,7 +89,7 @@
         <span id="listen-info" class="muted"></span>
         <div class="aktionen">
           <button id="alle-auf">Alle Antworten zeigen</button>
-          <button id="undo2" title="Letzten Schritt rückgängig machen">↶ Rückgängig</button>
+          <button id="undo2" title="Letzten Schritt rückgängig machen" aria-label="Rückgängig">↶<span class="txt"> Rückgängig</span></button>
         </div>
       </div>
       <div id="liste"></div>
@@ -83,7 +99,8 @@
   <footer>
     <button id="reset-filter" class="gefahr">Fortschritt der gefilterten Karten zurücksetzen</button>
     <button id="reset-alle" class="gefahr">Gesamten Fortschritt zurücksetzen</button>
-    <p class="muted klein">Tasten: Leertaste = umdrehen · 1/2/3 = bewerten · ←/→ = blättern · U = rückgängig. Der Fortschritt wird im Browser gespeichert.</p>
+    <p class="muted klein nur-desktop">Tasten: Leertaste = umdrehen · 1/2/3 = bewerten · ←/→ = blättern · U = rückgängig.</p>
+    <p class="muted klein">Der Fortschritt wird auf diesem Gerät im Browser gespeichert.</p>
   </footer>
 
   <div id="toast" class="toast" hidden></div>

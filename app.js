@@ -124,7 +124,18 @@
     }
   }
 
+  function filterInfo() {
+    const f = store.filter;
+    const teil = (set, alle, fmt) => set.size ? [...set].sort().map(fmt).join(", ") : alle;
+    $("filter-info").textContent = [
+      "Tag " + teil(f.tag, "alle", x => x),
+      "Niveau " + teil(f.niveau, "alle", x => x),
+      teil(f.status, "alle Status", x => STATUS[x].name),
+    ].join(" · ");
+  }
+
   function filterRendern() {
+    filterInfo();
     chipGruppe($("f-tag"), "tag", DATEN.tage.map(t => ({
       wert: String(t.tag),
       text: `${t.tag}`,
@@ -154,9 +165,9 @@
     $("balken").innerHTML = ["gewusst", "unsicher", "nicht"].map(s =>
       `<span style="width:${(n[s] / gesamt) * 100}%;background:${STATUS[s].farbe}"></span>`).join("");
     $("zahlen").innerHTML =
-      `<span><b>${basis.length}</b> Karten (Tag/Niveau)</span>` +
+      `<span><b>${basis.length}</b> Karten<span class="lbl"> (Tag/Niveau)</span></span>` +
       ["gewusst", "unsicher", "nicht", "offen"].map(s =>
-        `<span><span class="dot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${STATUS[s].farbe}"></span> ${STATUS[s].name}: <b>${n[s]}</b></span>`).join("");
+        `<span title="${STATUS[s].name}"><span class="dot" style="background:${STATUS[s].farbe}"></span><span class="lbl">${STATUS[s].name}: </span><b>${n[s]}</b></span>`).join("");
   }
 
   // ---------- Lernansicht ----------
@@ -172,10 +183,11 @@
     const leer = stapel.length === 0;
     $("karte").hidden = leer;
     $("leer").hidden = !leer;
-    $("bewerten").hidden = leer;
+    $("unten").hidden = leer;
     $("zurueck").disabled = leer || idx === 0;
     $("weiter").disabled = leer || idx >= stapel.length - 1;
-    $("position").textContent = leer ? "" : `Karte ${idx + 1} von ${stapel.length}`;
+    $("position").textContent = leer ? "0 / 0" : `${idx + 1} / ${stapel.length}`;
+    untenHoehe();
     if (leer) return;
 
     const k = NACH_ID.get(stapel[idx]);
@@ -186,6 +198,8 @@
     $("antwort").innerHTML = antwortHtml(k);
     $("antwort").hidden = !aufgedeckt;
     $("aufdecken").hidden = aufgedeckt;
+    $("bewerten").hidden = !aufgedeckt;
+    $("tipp").hidden = aufgedeckt;
     document.querySelectorAll("#bewerten button").forEach(b =>
       b.classList.toggle("gesetzt", b.dataset.status === s));
   }
@@ -197,6 +211,27 @@
     aufgedeckt = false;
     speichern();
     karteRendern();
+    zurKarte(delta > 0 ? "weg-rechts" : "weg-links");
+  }
+
+  // Neue Karte: kurz einblenden und, falls weggescrollt, nach oben holen
+  function zurKarte(klasse) {
+    const k = $("karte");
+    if (klasse) {
+      k.classList.add(klasse);
+      requestAnimationFrame(() => requestAnimationFrame(() => k.classList.remove(klasse)));
+    }
+    const oben = k.getBoundingClientRect().top;
+    if (oben < 0 || oben > window.innerHeight * 0.5) {
+      window.scrollTo({ top: window.scrollY + oben - 12, behavior: "smooth" });
+    }
+  }
+
+  // Höhe der festen Daumenleiste unten, damit nichts verdeckt wird
+  function untenHoehe() {
+    const u = $("unten");
+    const fest = store.ansicht === "lernen" && !u.hidden && getComputedStyle(u).position === "fixed";
+    document.documentElement.style.setProperty("--unten-h", fest ? u.offsetHeight + "px" : "0px");
   }
 
   // ---------- Bewerten / Rückgängig / Zurücksetzen ----------
@@ -210,12 +245,14 @@
     if (vorher === neu && ausLernansicht) { gehe(1); return; }
     store.verlauf.push({ art: "bewertung", id, vorher, idx });
     setzeStatus(id, neu);
+    let weiter = false;
     if (ausLernansicht) {
-      if (idx < stapel.length - 1) { idx++; aufgedeckt = false; }
+      if (idx < stapel.length - 1) { idx++; aufgedeckt = false; weiter = true; }
       else toast("Ende des Stapels erreicht – mischen oder Filter ändern.");
     }
     speichern();
     alles();
+    if (weiter) zurKarte("weg-rechts");
   }
 
   function rueckgaengig() {
@@ -277,7 +314,7 @@
       const k = NACH_ID.get(id);
       const s = statusVon(id);
       const knopf = (wert, zeichen, klasse, titel) =>
-        `<button data-id="${id}" data-status="${wert}" class="${klasse}${s === wert ? " gesetzt" : ""}" title="${titel}">${zeichen}</button>`;
+        `<button data-id="${id}" data-status="${wert}" class="${klasse}${s === wert ? " gesetzt" : ""}" title="${titel}" aria-label="${titel}">${zeichen}<span class="lang"> ${titel}</span></button>`;
       return `<div class="item s-${s}">
         <div class="kopf">
           <div>
@@ -303,6 +340,7 @@
     $("view-liste").hidden = v !== "liste";
     speichern();
     alles();
+    untenHoehe();
   }
 
   function alles() {
@@ -328,10 +366,35 @@
   // ---------- Ereignisse ----------
   document.querySelectorAll(".ansicht button").forEach(b => b.onclick = () => ansichtSetzen(b.dataset.view));
   $("aufdecken").onclick = () => { aufgedeckt = true; karteRendern(); };
+  let gewischt = false;
   $("karte").onclick = e => {
+    if (gewischt) { gewischt = false; return; }
     if (e.target.closest("button")) return;
-    aufgedeckt = !aufgedeckt; karteRendern();
+    if (String(window.getSelection())) return;   // Text markiert → nicht umdrehen
+    aufgedeckt = !aufgedeckt; karteRendern(); untenHoehe();
   };
+  let start = null;
+  $("karte").addEventListener("touchstart", e => {
+    const t = e.touches[0];
+    start = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
+  }, { passive: true });
+  $("karte").addEventListener("touchend", e => {
+    if (!start) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x, dy = t.clientY - start.y;
+    start = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      gewischt = true;
+      setTimeout(() => { gewischt = false; }, 400);
+      gehe(dx < 0 ? 1 : -1);
+    }
+  }, { passive: true });
+
+  $("filter-knopf").onclick = () => {
+    const offen = $("filter").classList.toggle("offen");
+    $("filter-knopf").setAttribute("aria-expanded", offen);
+  };
+  window.addEventListener("resize", untenHoehe);
   document.querySelectorAll("#bewerten button").forEach(b =>
     b.onclick = () => stapel.length && bewerten(stapel[idx], b.dataset.status, true));
   $("zurueck").onclick = () => gehe(-1);
@@ -367,13 +430,21 @@
     }
     if (e.key === "u" || e.key === "U") { rueckgaengig(); return; }
     if (store.ansicht !== "lernen" || !stapel.length) return;
-    if (e.key === " " || e.key === "Enter") { e.preventDefault(); aufgedeckt = !aufgedeckt; karteRendern(); }
+    if (e.key === " " || e.key === "Enter") {
+      if (e.key === "Enter" && e.target.closest(".filter, .ansicht, footer")) return;
+      e.preventDefault(); document.activeElement?.blur?.();
+      aufgedeckt = !aufgedeckt; karteRendern(); untenHoehe();
+    }
     else if (e.key === "ArrowRight") gehe(1);
     else if (e.key === "ArrowLeft") gehe(-1);
     else if (e.key === "1") bewerten(stapel[idx], "nicht", true);
     else if (e.key === "2") bewerten(stapel[idx], "unsicher", true);
     else if (e.key === "3") bewerten(stapel[idx], "gewusst", true);
   });
+
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
 
   // ---------- Start ----------
   kopf();
