@@ -21,6 +21,8 @@ Optimiert fürs Handy, läuft genauso am Desktop:
   In der Liste hebt ein zweiter Klick auf dieselbe Bewertung sie wieder auf.
 - **Rückgängig:** macht den letzten Schritt rückgängig (auch ein Zurücksetzen)
 - **Fortschritt zurücksetzen:** nur für die gefilterten Karten (Tag/Niveau) oder komplett
+- **Fälle:** eigener Bereich mit 27 Fallbeispielen (Situation + Aufgaben), Musterlösung zum Einblenden,
+  Filter nach Tag und Autor, Feld zum Notieren der eigenen Antwort (wird gespeichert)
 - **Mischen**, Listenansicht mit allen Antworten, Countdown bis zur Prüfung
 - Tastatur: Leertaste = umdrehen · 1/2/3 = bewerten · ←/→ = blättern · U = rückgängig
 
@@ -28,11 +30,13 @@ Der Fortschritt wird im Browser gespeichert (`localStorage`) – also pro Gerät
 
 ## Karten bearbeiten
 
-Die Karten stehen in `karteikarten.json`. Die App liest `karteikarten.js`
+Die Karten stehen in `karteikarten.json`, die Fallbeispiele in `fallbeispiele.json`.
+Die App liest `karteikarten.js` bzw. `fallbeispiele.js`
 (damit sie auch direkt per Doppelklick ohne Server läuft). Nach einer Änderung neu erzeugen:
 
 ```bash
 python3 -c "import json;d=json.load(open('karteikarten.json'));open('karteikarten.js','w').write('// Automatisch aus karteikarten.json erzeugt – nicht von Hand bearbeiten.\nwindow.KARTEIKARTEN = '+json.dumps(d,ensure_ascii=False,indent=1)+';\n')"
+python3 -c "import json;d=json.load(open('fallbeispiele.json'));open('fallbeispiele.js','w').write('// Automatisch aus fallbeispiele.json erzeugt – nicht von Hand bearbeiten.\nwindow.FALLBEISPIELE = '+json.dumps(d,ensure_ascii=False,indent=1)+';\n')"
 ```
 
 ## GitHub Pages

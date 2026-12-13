@@ -22,7 +22,9 @@
       tag: new Set(gespeichert.filter?.tag || []),
       niveau: new Set(gespeichert.filter?.niveau || []),
       status: new Set(gespeichert.filter?.status || []),
+      autor: new Set(gespeichert.filter?.autor || []),
     },
+    notizen: gespeichert.notizen || {},     // fall-id -> eigene Antwort
     ansicht: gespeichert.ansicht || "lernen",
   };
   let stapel = [];      // ids der aktuellen Auswahl (feste Reihenfolge bis Filter geändert)
@@ -42,7 +44,9 @@
         tag: [...store.filter.tag],
         niveau: [...store.filter.niveau],
         status: [...store.filter.status],
+        autor: [...store.filter.autor],
       },
+      notizen: store.notizen,
       ansicht: store.ansicht,
       idx,
     }));
@@ -127,6 +131,11 @@
   function filterInfo() {
     const f = store.filter;
     const teil = (set, alle, fmt) => set.size ? [...set].sort().map(fmt).join(", ") : alle;
+    if (store.ansicht === "faelle") {
+      $("filter-info").textContent = ["Tag " + teil(f.tag, "alle", x => x),
+        teil(f.autor, "alle Autoren", x => x)].join(" · ");
+      return;
+    }
     $("filter-info").textContent = [
       "Tag " + teil(f.tag, "alle", x => x),
       "Niveau " + teil(f.niveau, "alle", x => x),
@@ -142,6 +151,7 @@
       titel: `Tag ${t.tag}: ${t.titel} (${new Date(t.datum).toLocaleDateString("de-AT")})`,
       heute: t.datum === heute,
     })));
+    chipGruppe($("f-autor"), "autor", AUTOREN.map(a => ({ wert: a, text: a })));
     chipGruppe($("f-niveau"), "niveau", Object.entries(DATEN.niveaus).map(([n, txt]) => ({
       wert: n, text: n, titel: txt,
     })));
@@ -152,6 +162,7 @@
 
   function filterGeaendert() {
     stapelNeu();
+    faelleNeu = true;
     filterRendern();
     alles();
   }
@@ -332,12 +343,96 @@
     }).join("");
   }
 
+  // ---------- Fallbeispiele ----------
+  const FAELLE = (window.FALLBEISPIELE && window.FALLBEISPIELE.faelle) || [];
+  const AUTOREN = [...new Set(FAELLE.flatMap(f => f.autoren))];
+  const offeneLoesungen = new Set();
+  let faelleNeu = true;
+
+  function fallPasst(f) {
+    const fl = store.filter;
+    if (fl.tag.size && !fl.tag.has(String(f.tag))) return false;
+    if (fl.autor.size && !f.autoren.some(a => fl.autor.has(a))) return false;
+    return true;
+  }
+
+  function faelleRendern() {
+    const liste = FAELLE.filter(fallPasst);
+    $("faelle-info").textContent = `${liste.length} ${liste.length === 1 ? "Fall" : "Fälle"}`;
+    const alleAuf = liste.length > 0 && liste.every(f => offeneLoesungen.has(f.id));
+    $("loesungen-auf").textContent = alleAuf ? "Alle Lösungen verbergen" : "Alle Lösungen zeigen";
+    $("loesungen-auf").disabled = !liste.length;
+    if (!faelleNeu) {           // nur Knöpfe/Lösungen aktualisieren, Textfelder nicht neu zeichnen
+      document.querySelectorAll(".fall").forEach(el => fallZustand(el));
+      return;
+    }
+    faelleNeu = false;
+    if (!liste.length) { $("faelle").innerHTML = `<div class="leer">Keine Fälle für diese Filter.</div>`; return; }
+    $("faelle").innerHTML = liste.map(f => {
+      const tag = DATEN.tage.find(t => t.tag === f.tag);
+      const aufgaben = f.aufgaben.length > 1
+        ? `<ol class="aufgaben">${f.aufgaben.map(a => `<li>${inline(a)}</li>`).join("")}</ol>`
+        : `<p class="aufgaben einzeln">${inline(f.aufgaben[0] || "")}</p>`;
+      return `<article class="fall" data-fall="${f.id}">
+        <div class="meta"><span>Tag ${f.tag}${tag ? " · " + esc(tag.titel) : ""}</span>
+          ${f.autoren.map(a => `<span class="autor">${esc(a)}</span>`).join("")}</div>
+        <h2 class="fall-titel">${inline(f.titel)}</h2>
+        <div class="situation">${md(f.situation)}</div>
+        <div class="aufgaben-kopf">Aufgabe${f.aufgaben.length > 1 ? "n" : ""}</div>
+        ${aufgaben}
+        <details class="notiz"${store.notizen[f.id] ? " open" : ""}>
+          <summary>Eigene Antwort notieren</summary>
+          <textarea data-notiz="${f.id}" rows="4" placeholder="Beobachten → Deuten → Grenze → Konsequenz">${esc(store.notizen[f.id] || "")}</textarea>
+        </details>
+        <button class="loesung-knopf" data-loesung="${f.id}"></button>
+        <div class="loesung" hidden>
+          ${md(f.musterloesung)}
+          ${f.quelle ? `<p class="quelle">Quelle: ${esc(f.quelle)}</p>` : ""}
+        </div>
+      </article>`;
+    }).join("");
+    document.querySelectorAll(".fall").forEach(el => fallZustand(el));
+  }
+
+  function fallZustand(el) {
+    const offen = offeneLoesungen.has(el.dataset.fall);
+    el.querySelector(".loesung").hidden = !offen;
+    el.querySelector(".loesung-knopf").textContent = offen ? "Musterlösung verbergen ▴" : "Musterlösung zeigen ▾";
+    el.querySelector(".loesung-knopf").classList.toggle("offen", offen);
+  }
+
+  $("faelle").addEventListener("click", e => {
+    const b = e.target.closest("[data-loesung]");
+    if (!b) return;
+    const id = b.dataset.loesung;
+    offeneLoesungen.has(id) ? offeneLoesungen.delete(id) : offeneLoesungen.add(id);
+    faelleRendern();
+  });
+  let notizTimer;
+  $("faelle").addEventListener("input", e => {
+    const t = e.target.closest("[data-notiz]");
+    if (!t) return;
+    const wert = t.value.trim() ? t.value : "";
+    if (wert) store.notizen[t.dataset.notiz] = wert; else delete store.notizen[t.dataset.notiz];
+    clearTimeout(notizTimer);
+    notizTimer = setTimeout(speichern, 300);
+  });
+  $("loesungen-auf").onclick = () => {
+    const liste = FAELLE.filter(fallPasst);
+    const alleAuf = liste.every(f => offeneLoesungen.has(f.id));
+    liste.forEach(f => alleAuf ? offeneLoesungen.delete(f.id) : offeneLoesungen.add(f.id));
+    faelleRendern();
+  };
+  if (window.FALLBEISPIELE?.schema) $("schema").textContent = "Schema: " + window.FALLBEISPIELE.schema;
+
   // ---------- Allgemein ----------
   function ansichtSetzen(v) {
     store.ansicht = v;
     document.querySelectorAll(".ansicht button").forEach(b => b.classList.toggle("aktiv", b.dataset.view === v));
     $("view-lernen").hidden = v !== "lernen";
     $("view-liste").hidden = v !== "liste";
+    $("view-faelle").hidden = v !== "faelle";
+    document.body.classList.toggle("modus-faelle", v === "faelle");
     speichern();
     alles();
     untenHoehe();
@@ -346,7 +441,9 @@
   function alles() {
     statistikRendern();
     filterRendern();
-    if (store.ansicht === "lernen") karteRendern(); else listeRendern();
+    if (store.ansicht === "lernen") karteRendern();
+    else if (store.ansicht === "liste") listeRendern();
+    else faelleRendern();
     $("undo").disabled = $("undo2").disabled = store.verlauf.length === 0;
   }
 
@@ -424,6 +521,7 @@
   };
 
   document.addEventListener("keydown", e => {
+    if (e.target.closest("textarea, input, select")) return;
     if (e.ctrlKey || e.metaKey || e.altKey) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); rueckgaengig(); }
       return;
